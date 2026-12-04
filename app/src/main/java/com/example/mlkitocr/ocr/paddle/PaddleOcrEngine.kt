@@ -112,8 +112,47 @@ class PaddleOcrEngine(
             outputs.close()
         }
 
-        boxes.sortWith(compareBy({ it.top }, { it.left }))
-        return boxes
+        return mergeSameLine(boxes)
+    }
+
+    /**
+     * The DB detector often returns one box per word (Thai has no spaces, so it also happens
+     * per phrase). Glue boxes that sit on the same baseline and are close together so the
+     * recognition model sees a whole text line instead of fragments.
+     */
+    private fun mergeSameLine(boxes: List<DetPostProcessor.Box>): List<DetPostProcessor.Box> {
+        val sorted = boxes.sortedWith(compareBy({ it.top }, { it.left }))
+        val merged = ArrayList<DetPostProcessor.Box>(sorted.size)
+        for (box in sorted) {
+            val previous = merged.lastOrNull()
+            if (previous != null && belongsToSameLine(previous, box)) {
+                merged[merged.size - 1] = DetPostProcessor.Box(
+                    left = min(previous.left, box.left),
+                    top = min(previous.top, box.top),
+                    right = max(previous.right, box.right),
+                    bottom = max(previous.bottom, box.bottom),
+                    score = max(previous.score, box.score)
+                )
+            } else {
+                merged.add(box)
+            }
+        }
+        return merged
+    }
+
+    private fun belongsToSameLine(
+        previous: DetPostProcessor.Box,
+        next: DetPostProcessor.Box
+    ): Boolean {
+        val previousHeight = previous.bottom - previous.top
+        val nextHeight = next.bottom - next.top
+        if (previousHeight <= 0f || nextHeight <= 0f) return false
+
+        val overlap = min(previous.bottom, next.bottom) - max(previous.top, next.top)
+        if (overlap < 0.6f * min(previousHeight, nextHeight)) return false
+
+        val gap = next.left - previous.right
+        return gap <= 0.6f * max(previousHeight, nextHeight)
     }
 
     // --------------------------------------------------------------- recognition
