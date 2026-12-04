@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Only needed to download the PaddleOCR ONNX models on first use. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!--
       No CAMERA permission is required: photos are taken through the system camera app
       (ACTION_IMAGE_CAPTURE) which owns the permission. Gallery / SAF access uses the
