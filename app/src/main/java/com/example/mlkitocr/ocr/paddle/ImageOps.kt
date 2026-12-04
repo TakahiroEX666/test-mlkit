@@ -1,6 +1,8 @@
 package com.example.mlkitocr.ocr.paddle
 
 import android.graphics.Bitmap
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.FloatBuffer
 
 /** Bitmap -> normalized NCHW tensor, and line cropping helpers. */
@@ -23,7 +25,10 @@ internal object ImageOps {
         source.getPixels(pixels, 0, width, 0, 0, width, height)
 
         val planeSize = width * height
-        val buffer = FloatBuffer.allocate(planeSize * 3)
+        // Direct buffer: no extra copy inside ONNX Runtime.
+        val buffer = ByteBuffer.allocateDirect(planeSize * 3 * Float.SIZE_BYTES)
+            .order(ByteOrder.nativeOrder())
+            .asFloatBuffer()
         for (channel in 0 until 3) {
             val planeOffset = channel * planeSize
             val meanValue = mean[channel]
