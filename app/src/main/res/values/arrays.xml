@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      ML Kit Text Recognition v2 supports these scripts only. Thai is NOT supported by ML Kit.
+      Order must match the indices used in MainActivity.recognize().
+    -->
+    <string-array name="script_options">
+        <item>Latin (อังกฤษ)</item>
+        <item>Japanese (ญี่ปุ่น)</item>
+        <item>Korean (เกาหลี)</item>
+        <item>Chinese (จีน)</item>
+        <item>Devanagari (อินเดีย)</item>
+    </string-array>
+</resources>
