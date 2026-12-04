@@ -184,8 +184,7 @@ class PaddleOcrEngine(
         private const val REC_MAX_WIDTH = 1200
 
         private val DET_MEAN = floatArrayOf(0.485f, 0.456f, 0.406f)
-        private const val DET_STD_0 = 0.229f
-        private val DET_STD = floatArrayOf(DET_STD_0, 0.224f, 0.225f)
+        private val DET_STD = floatArrayOf(0.229f, 0.224f, 0.225f)
         private val REC_MEAN = floatArrayOf(0.5f, 0.5f, 0.5f)
         private val REC_STD = floatArrayOf(0.5f, 0.5f, 0.5f)
     }
