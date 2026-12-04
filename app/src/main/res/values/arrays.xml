@@ -4,6 +4,13 @@
       ML Kit Text Recognition v2 supports these scripts only. Thai is NOT supported by ML Kit.
       Order must match the indices used in MainActivity.recognize().
     -->
+    <!-- Order must match ENGINE_* constants in MainActivity -->
+    <string-array name="engine_options">
+        <item>อัตโนมัติ (ตรวจไทย)</item>
+        <item>ML Kit (เร็ว/ละติน)</item>
+        <item>PaddleOCR (ไทย ออฟไลน์)</item>
+    </string-array>
+
     <string-array name="script_options">
         <item>Latin (อังกฤษ)</item>
         <item>Japanese (ญี่ปุ่น)</item>
