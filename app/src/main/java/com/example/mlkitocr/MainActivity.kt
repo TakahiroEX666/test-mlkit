@@ -145,11 +145,10 @@ class MainActivity : AppCompatActivity() {
         pendingCaptureUri?.let { outState.putString(STATE_PENDING_CAPTURE, it.toString()) }
     }
 
-    override fun onDestroy() {
-        currentBitmap?.recycle()
-        currentBitmap = null
-        super.onDestroy()
-    }
+    // NOTE: bitmaps are intentionally never recycled manually. ML Kit reads them
+    // asynchronously and the ImageView can still hold a reference, so calling
+    // Bitmap.recycle() here could crash with "trying to use a recycled bitmap".
+    // Letting the garbage collector handle them is the safe choice.
 
     // ---------------------------------------------------------------- image input
 
@@ -247,10 +246,8 @@ class MainActivity : AppCompatActivity() {
     // ---------------------------------------------------------------- UI helpers
 
     private fun showPreview(bitmap: Bitmap) {
-        val previous = currentBitmap
         currentBitmap = bitmap
         binding.imagePreview.setImageBitmap(bitmap)
-        if (previous !== bitmap) previous?.recycle()
     }
 
     private fun showResult(result: Text, source: String, bitmap: Bitmap) {
@@ -315,7 +312,6 @@ class MainActivity : AppCompatActivity() {
         if (isBusy) return
         binding.imagePreview.setImageDrawable(null)
         binding.resultText.text = ""
-        currentBitmap?.recycle()
         currentBitmap = null
         selectedScriptIndex = binding.spinnerScript.selectedItemPosition
         setStatus(getString(R.string.status_ready), false)
