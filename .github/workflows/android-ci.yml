@@ -2,9 +2,11 @@ name: Android CI
 
 # Builds the app with Gradle (no Gradle wrapper is committed - see README) and
 # uploads the debug APK as a workflow artifact.
+#
+# MANUAL ONLY: this workflow never runs on push/pull_request.
+# Trigger it from the GitHub UI: Actions -> "Android CI" -> "Run workflow",
+# or from a terminal: gh workflow run android-ci.yml
 on:
-  push:
-  pull_request:
   workflow_dispatch:
 
 permissions:
