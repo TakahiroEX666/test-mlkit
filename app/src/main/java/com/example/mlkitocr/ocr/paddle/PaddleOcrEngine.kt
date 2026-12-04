@@ -191,8 +191,14 @@ class PaddleOcrEngine(
         private const val DET_MAX_SIDE = 960
         private const val MIN_SIDE = 32
         private const val MIN_BOX_SIZE = 4f
-        private const val REC_HEIGHT = 32
-        private const val REC_MAX_WIDTH = 1200
+        /**
+         * th_PP-OCRv5_mobile_rec expects NCHW = 3 x 48 x W (dynamic width).
+         * NOTE: the model repo's config.json says 32, but the ONNX graph really wants 48 -
+         * ORT reports "Got: 32 Expected: 48" at index 2 otherwise. The models are pinned by
+         * SHA-256, so hardcoding 48 here can never drift.
+         */
+        private const val REC_HEIGHT = 48
+        private const val REC_MAX_WIDTH = 2000
 
         private val DET_MEAN = floatArrayOf(0.485f, 0.456f, 0.406f)
         private val DET_STD = floatArrayOf(0.229f, 0.224f, 0.225f)
