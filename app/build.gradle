@@ -38,6 +38,11 @@ android {
         viewBinding true
     }
 
+    // ONNX Runtime + bundled ML Kit models ship native code; keep the APK sane.
+    ndk {
+        abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64'
+    }
+
     // Keep CI green: build should never fail because of lint findings.
     lint {
         abortOnError false
@@ -56,6 +61,9 @@ dependencies {
     // Coroutines + await() for Play Services / ML Kit Task API
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1'
+
+    // PaddleOCR (PP-OCR) inference on device - models are downloaded on first use
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.32.0'
 
     // ML Kit Text Recognition v2 - bundled models (work offline, bigger APK)
     implementation 'com.google.mlkit:text-recognition:16.0.1'            // Latin
