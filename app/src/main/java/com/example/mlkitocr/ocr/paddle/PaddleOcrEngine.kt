@@ -3,6 +3,7 @@ package com.example.mlkitocr.ocr.paddle
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
+import ai.onnxruntime.TensorInfo
 import android.graphics.Bitmap
 import com.example.mlkitocr.ocr.OcrEngine
 import com.example.mlkitocr.ocr.OcrLine
@@ -83,7 +84,7 @@ class PaddleOcrEngine(
         val boxes = ArrayList<DetPostProcessor.Box>()
         try {
             val output = outputs.get(0) as OnnxTensor
-            val shape = output.info.shape
+            val shape = outputShape(output)
             if (shape.size < 3) return emptyList()
 
             val mapHeight = shape[shape.size - 2].toInt()
@@ -141,7 +142,7 @@ class PaddleOcrEngine(
 
         return try {
             val output = outputs.get(0) as OnnxTensor
-            val shape = output.info.shape
+            val shape = outputShape(output)
             if (shape.size < 3) return null
 
             val timeSteps = shape[shape.size - 2].toInt()
@@ -159,6 +160,15 @@ class PaddleOcrEngine(
         } finally {
             outputs.close()
         }
+    }
+
+    /**
+     * ORT exposes the shape through TensorInfo; the cast keeps this compiling regardless of
+     * whether getInfo() is narrowed to TensorInfo on OnnxTensor.
+     */
+    private fun outputShape(tensor: OnnxTensor): LongArray {
+        val info = tensor.info as? TensorInfo ?: return LongArray(0)
+        return info.shape
     }
 
     private fun decoderFor(classes: Int): CtcDecoder {
