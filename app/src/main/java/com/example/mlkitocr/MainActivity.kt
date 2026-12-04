@@ -21,40 +21,33 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.lifecycleScope
 import com.example.mlkitocr.databinding.ActivityMainBinding
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.Text
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.TextRecognizer
-import com.google.mlkit.vision.text.TextRecognizerOptionsInterface
-import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
-import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
-import com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions
-import com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.example.mlkitocr.ocr.MlKitOcrEngine
+import com.example.mlkitocr.ocr.OcrResult
+import com.example.mlkitocr.ocr.paddle.ModelRepository
+import com.example.mlkitocr.ocr.paddle.PaddleEngineProvider
+import com.example.mlkitocr.ocr.paddle.PaddleOcrEngine
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.net.UnknownHostException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 
 /**
- * Small playground app for Google ML Kit Text Recognition v2.
+ * OCR playground with two engines:
+ *  - Google ML Kit (bundled, Latin/Japanese/Korean/Chinese/Devanagari)
+ *  - PaddleOCR (ONNX Runtime, on device, Thai + English; models downloaded on first use)
  *
- * Three ways to get an image:
- *  - camera (system camera app through ACTION_IMAGE_CAPTURE / FileProvider)
- *  - gallery (ActivityResultContracts.GetContent -> photo picker / gallery)
- *  - SAF document picker (ActivityResultContracts.OpenDocument)
- *
- * The picked image is decoded, EXIF-rotated and downscaled on a background thread,
- * then handed to ML Kit. The selected script (Latin / Japanese / Korean / Chinese /
- * Devanagari) decides which bundled ML Kit model is used.
+ * Images come from the system camera (FileProvider), the gallery or the SAF picker.
+ * In AUTO mode PaddleOCR looks for Thai text and ML Kit is used when the result is Latin only.
  */
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
+
+    private val modelRepository: ModelRepository by lazy { ModelRepository(this) }
 
     private var currentBitmap: Bitmap? = null
     private var pendingCaptureUri: Uri? = null
@@ -114,6 +107,19 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        binding.spinnerEngine.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(
+                parent: AdapterView<*>?,
+                view: View?,
+                position: Int,
+                id: Long
+            ) {
+                updateEngineUi()
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+
         binding.spinnerScript.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(
                 parent: AdapterView<*>?,
@@ -123,7 +129,7 @@ class MainActivity : AppCompatActivity() {
             ) {
                 if (position == selectedScriptIndex) return
                 selectedScriptIndex = position
-                // Re-run OCR with the new model when an image is already loaded.
+                // Re-run OCR with the new ML Kit model when an image is already loaded.
                 if (currentBitmap != null) rescan()
             }
 
@@ -138,6 +144,7 @@ class MainActivity : AppCompatActivity() {
 
         setBusy(false)
         setStatus(getString(R.string.status_ready), false)
+        updateEngineUi()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -213,63 +220,132 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // ---------------------------------------------------------------- ML Kit OCR
+    // ---------------------------------------------------------------------- OCR
 
     private suspend fun runOcr(bitmap: Bitmap, source: String) {
+        val engineIndex = binding.spinnerEngine.selectedItemPosition
+        if (engineIndex != ENGINE_MLKIT && !ensurePaddleModels()) return
+
         setStatus(getString(R.string.status_recognizing), false)
         val scriptIndex = binding.spinnerScript.selectedItemPosition
-        val result = withContext(Dispatchers.Default) { recognize(bitmap, scriptIndex) }
+        val result = withContext(Dispatchers.Default) {
+            when (engineIndex) {
+                ENGINE_MLKIT -> MlKitOcrEngine(scriptIndex).recognize(bitmap)
+                ENGINE_PADDLE -> paddleEngine().recognize(bitmap)
+                else -> recognizeAutomatically(bitmap, scriptIndex)
+            }
+        }
         showResult(result, source, bitmap)
     }
 
     /**
-     * Runs ML Kit Text Recognition for the selected script.
-     * Index order must match res/values/arrays.xml.
+     * Downloads the ONNX models on first use (~10 MB). Returns false when OCR cannot run.
+     * Must be called from the main dispatcher (touches views).
      */
-    private suspend fun recognize(bitmap: Bitmap, scriptIndex: Int): Text {
-        val image = InputImage.fromBitmap(bitmap, 0)
-        val options: TextRecognizerOptionsInterface = when (scriptIndex) {
-            1 -> JapaneseTextRecognizerOptions.Builder().build()
-            2 -> KoreanTextRecognizerOptions.Builder().build()
-            3 -> ChineseTextRecognizerOptions.Builder().build()
-            4 -> DevanagariTextRecognizerOptions.Builder().build()
-            else -> TextRecognizerOptions.DEFAULT_OPTIONS
-        }
-        val recognizer: TextRecognizer = TextRecognition.getClient(options)
+    private suspend fun ensurePaddleModels(): Boolean {
+        if (modelRepository.isReady()) return true
+        setStatus(getString(R.string.status_downloading_models), false)
         return try {
-            recognizer.process(image).await()
-        } finally {
-            recognizer.close()
+            modelRepository.ensureModels { label, percent ->
+                runOnUiThread {
+                    setStatus(getString(R.string.status_downloading, label, percent), false)
+                }
+            }
+            if (modelRepository.isReady()) {
+                setStatus(getString(R.string.status_models_ready), false)
+                true
+            } else {
+                setStatus(
+                    getString(R.string.status_models_failed, getString(R.string.error_models_incomplete)),
+                    true
+                )
+                false
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            Log.e(TAG, "Model download failed", error)
+            val message = if (error is UnknownHostException) {
+                getString(R.string.status_need_network)
+            } else {
+                describe(error)
+            }
+            setStatus(getString(R.string.status_models_failed, message), true)
+            false
         }
     }
 
+    private fun paddleEngine(): PaddleOcrEngine = PaddleEngineProvider.get(this, modelRepository)
+
+    /**
+     * AUTO mode: PaddleOCR is the only engine that can return Thai, so keep its text when Thai
+     * was found, otherwise prefer ML Kit (faster and better for Latin scripts).
+     */
+    private suspend fun recognizeAutomatically(bitmap: Bitmap, scriptIndex: Int): OcrResult {
+        var paddleFailure: Throwable? = null
+        val paddleResult = try {
+            paddleEngine().recognize(bitmap)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            Log.w(TAG, "PaddleOCR failed", error)
+            paddleFailure = error
+            null
+        }
+
+        if (paddleResult != null && containsThai(paddleResult.text)) {
+            return paddleResult
+        }
+
+        val mlKitResult = try {
+            MlKitOcrEngine(scriptIndex).recognize(bitmap)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            Log.w(TAG, "ML Kit failed", error)
+            null
+        }
+
+        if (mlKitResult != null && mlKitResult.text.isNotBlank()) return mlKitResult
+        if (paddleResult != null) return paddleResult
+        throw paddleFailure ?: IOException(getString(R.string.error_no_engine))
+    }
+
+    private fun containsThai(text: String): Boolean =
+        text.any { character -> character.code in 0x0E00..0x0E7F }
+
     // ---------------------------------------------------------------- UI helpers
+
+    private fun updateEngineUi() {
+        val engineIndex = binding.spinnerEngine.selectedItemPosition
+        val paddleOnly = engineIndex == ENGINE_PADDLE
+        binding.spinnerScript.isEnabled = !isBusy && !paddleOnly
+        binding.spinnerScript.alpha = if (paddleOnly) 0.4f else 1f
+        if (paddleOnly && !isBusy && !modelRepository.isReady()) {
+            setStatus(getString(R.string.status_models_needed), false)
+        }
+    }
 
     private fun showPreview(bitmap: Bitmap) {
         currentBitmap = bitmap
         binding.imagePreview.setImageBitmap(bitmap)
     }
 
-    private fun showResult(result: Text, source: String, bitmap: Bitmap) {
-        val fullText = result.text
-        if (fullText.isBlank()) {
+    private fun showResult(result: OcrResult, source: String, bitmap: Bitmap) {
+        if (result.text.isBlank()) {
             binding.resultText.text = ""
             setStatus(getString(R.string.status_no_text), true)
             return
         }
-        binding.resultText.text = fullText
-        val blocks = result.textBlocks
-        val lineCount = blocks.sumOf { it.lines.size }
-        val elementCount = blocks.sumOf { block -> block.lines.sumOf { line -> line.elements.size } }
+        binding.resultText.text = result.text
         setStatus(
             getString(
                 R.string.status_done,
                 source,
+                result.engineLabel,
                 bitmap.width,
                 bitmap.height,
-                blocks.size,
-                lineCount,
-                elementCount
+                result.lines.size
             ),
             false
         )
@@ -294,7 +370,9 @@ class MainActivity : AppCompatActivity() {
         binding.buttonCamera.isEnabled = !busy
         binding.buttonGallery.isEnabled = !busy
         binding.buttonSaf.isEnabled = !busy
-        binding.spinnerScript.isEnabled = !busy
+        binding.spinnerEngine.isEnabled = !busy
+        binding.spinnerScript.isEnabled = !busy &&
+            binding.spinnerEngine.selectedItemPosition != ENGINE_PADDLE
     }
 
     private fun copyResultToClipboard() {
@@ -404,5 +482,10 @@ class MainActivity : AppCompatActivity() {
         private const val CAPTURE_DIR = "captures"
         private const val FILE_PROVIDER_SUFFIX = ".fileprovider"
         private const val STATE_PENDING_CAPTURE = "state_pending_capture_uri"
+
+        // Must match the order of res/values/arrays.xml -> engine_options
+        private const val ENGINE_AUTO = 0
+        private const val ENGINE_MLKIT = 1
+        private const val ENGINE_PADDLE = 2
     }
 }
