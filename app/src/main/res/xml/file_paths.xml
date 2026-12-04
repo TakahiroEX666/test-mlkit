@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Cache dir used for camera captures handed to the system camera app -->
+    <cache-path
+        name="captures"
+        path="captures/" />
+</paths>
