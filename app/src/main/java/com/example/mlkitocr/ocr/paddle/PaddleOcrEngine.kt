@@ -32,8 +32,18 @@ class PaddleOcrEngine(
     private val detInputName: String = detSession.inputNames.first()
     private val recInputName: String = recSession.inputNames.first()
 
+    // Both models are exported with dynamic shapes, but read the real shape anyway so a
+    // fixed-shape export would still work instead of failing inside OrtSession.run().
+    private val detInputShape: LongArray by lazy { inputShape(detSession) }
+    private val recInputShape: LongArray by lazy { inputShape(recSession) }
+
     @Volatile
     private var decoder: CtcDecoder? = null
+
+    private fun inputShape(session: OrtSession): LongArray {
+        val info = session.inputInfo.values.firstOrNull() ?: return LongArray(0)
+        return info.shape
+    }
 
     private fun createSession(model: File): OrtSession {
         val options = OrtSession.SessionOptions()
@@ -64,8 +74,18 @@ class PaddleOcrEngine(
     private fun detect(bitmap: Bitmap): List<DetPostProcessor.Box> {
         val longestSide = max(bitmap.width, bitmap.height).toFloat()
         val scale = min(1f, DET_MAX_SIDE.toFloat() / longestSide)
-        val inputWidth = alignTo32((bitmap.width * scale).toInt().coerceAtLeast(MIN_SIDE))
-        val inputHeight = alignTo32((bitmap.height * scale).toInt().coerceAtLeast(MIN_SIDE))
+        val fixedWidth = detInputShape.getOrNull(3)?.takeIf { it > 0 }?.toInt() ?: 0
+        val fixedHeight = detInputShape.getOrNull(2)?.takeIf { it > 0 }?.toInt() ?: 0
+        val inputWidth = if (fixedWidth > 0) {
+            fixedWidth
+        } else {
+            alignTo32((bitmap.width * scale).toInt().coerceAtLeast(MIN_SIDE))
+        }
+        val inputHeight = if (fixedHeight > 0) {
+            fixedHeight
+        } else {
+            alignTo32((bitmap.height * scale).toInt().coerceAtLeast(MIN_SIDE))
+        }
 
         val inputBuffer = ImageOps.toTensor(bitmap, inputWidth, inputHeight, DET_MEAN, DET_STD)
         val inputTensor = OnnxTensor.createTensor(
@@ -117,20 +137,27 @@ class PaddleOcrEngine(
     // --------------------------------------------------------------- recognition
 
     private fun recognizeBox(source: Bitmap, box: DetPostProcessor.Box): OcrLine? {
+        val targetHeight = recInputShape.getOrNull(2)?.takeIf { it > 0 }?.toInt() ?: REC_HEIGHT
+        val fixedWidth = recInputShape.getOrNull(3)?.takeIf { it > 0 }?.toInt() ?: 0
+
         val crop = ImageOps.cropWithPadding(source, box.left, box.top, box.right, box.bottom)
         val ratio = crop.width.toFloat() / crop.height.toFloat().coerceAtLeast(1f)
-        val targetWidth = (ratio * REC_HEIGHT).toInt().coerceIn(16, REC_MAX_WIDTH)
-        val scaled = if (crop.width == targetWidth && crop.height == REC_HEIGHT) {
+        val targetWidth = if (fixedWidth > 0) {
+            fixedWidth
+        } else {
+            (ratio * targetHeight).toInt().coerceIn(16, REC_MAX_WIDTH)
+        }
+        val scaled = if (crop.width == targetWidth && crop.height == targetHeight) {
             crop
         } else {
-            Bitmap.createScaledBitmap(crop, targetWidth, REC_HEIGHT, true)
+            Bitmap.createScaledBitmap(crop, targetWidth, targetHeight, true)
         }
 
-        val buffer = ImageOps.toTensor(scaled, targetWidth, REC_HEIGHT, REC_MEAN, REC_STD)
+        val buffer = ImageOps.toTensor(scaled, targetWidth, targetHeight, REC_MEAN, REC_STD)
         val tensor = OnnxTensor.createTensor(
             environment,
             buffer,
-            longArrayOf(1, 3, REC_HEIGHT.toLong(), targetWidth.toLong())
+            longArrayOf(1, 3, targetHeight.toLong(), targetWidth.toLong())
         )
         val outputs = try {
             recSession.run(mapOf(recInputName to tensor))
