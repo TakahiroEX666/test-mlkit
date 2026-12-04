@@ -8,13 +8,20 @@
     <string name="btn_copy">คัดลอกข้อความ</string>
     <string name="btn_clear">ล้างผลลัพธ์</string>
 
-    <string name="label_script">สคริปต์</string>
+    <string name="label_engine">เอนจิน</string>
+    <string name="label_script">สคริปต์ (ML Kit)</string>
     <string name="image_preview_desc">ภาพที่เลือกสำหรับการอ่านข้อความ</string>
 
     <string name="status_ready">พร้อมทำงาน — ถ่ายรูปหรือเลือกรูป แล้วระบบจะอ่านข้อความให้อัตโนมัติ</string>
     <string name="status_loading">กำลังโหลดภาพ…</string>
     <string name="status_recognizing">กำลังอ่านข้อความ (OCR)…</string>
-    <string name="status_done">สำเร็จ • %1$s • %2$d×%3$d px • %4$d บล็อก / %5$d บรรทัด / %6$d คำ</string>
+    <string name="status_done">สำเร็จ • %1$s • %2$s • %3$d×%4$d px • %5$d บรรทัด</string>
+    <string name="status_models_needed">ยังไม่มีโมเดล PaddleOCR — ระบบจะดาวน์โหลด (~10 MB) ครั้งแรกที่สแกน</string>
+    <string name="status_downloading_models">กำลังเตรียมโมเดล OCR…</string>
+    <string name="status_downloading">ดาวน์โหลดโมเดล %1$s… %2$d%%</string>
+    <string name="status_models_ready">โมเดลพร้อมใช้งานแล้ว</string>
+    <string name="status_models_failed">ใช้งานโมเดลไม่ได้: %1$s</string>
+    <string name="status_need_network">ต้องต่ออินเทอร์เน็ตเพื่อดาวน์โหลดโมเดลครั้งแรก</string>
     <string name="status_no_text">ไม่พบข้อความในภาพนี้ — ลองเปลี่ยนสคริปต์หรือใช้ภาพที่ชัดขึ้น</string>
     <string name="status_error">เกิดข้อผิดพลาด: %1$s</string>
     <string name="status_camera_cancelled">ยกเลิกการถ่ายภาพ</string>
@@ -24,6 +31,8 @@
 
     <string name="error_decode_bounds">อ่านขนาดของภาพไม่ได้ (ไฟล์อาจเสียหายหรือไม่ใช่รูปภาพ)</string>
     <string name="error_decode_image">ถอดรหัสภาพไม่สำเร็จ</string>
+    <string name="error_models_incomplete">ไฟล์โมเดลไม่ครบ</string>
+    <string name="error_no_engine">ไม่มีเอนจิน OCR ที่ใช้งานได้</string>
 
     <string name="source_camera">กล้อง</string>
     <string name="source_gallery">แกลเลอรี</string>
