@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ML Kit OCR Tester</string>
+
+    <string name="btn_camera">กล้อง</string>
+    <string name="btn_gallery">แกลเลอรี</string>
+    <string name="btn_saf">ไฟล์ (SAF)</string>
+    <string name="btn_copy">คัดลอกข้อความ</string>
+    <string name="btn_clear">ล้างผลลัพธ์</string>
+
+    <string name="label_script">สคริปต์</string>
+    <string name="image_preview_desc">ภาพที่เลือกสำหรับการอ่านข้อความ</string>
+
+    <string name="status_ready">พร้อมทำงาน — ถ่ายรูปหรือเลือกรูป แล้วระบบจะอ่านข้อความให้อัตโนมัติ</string>
+    <string name="status_loading">กำลังโหลดภาพ…</string>
+    <string name="status_recognizing">กำลังอ่านข้อความ (OCR)…</string>
+    <string name="status_done">สำเร็จ • %1$s • %2$d×%3$d px • %4$d บล็อก / %5$d บรรทัด / %6$d คำ</string>
+    <string name="status_no_text">ไม่พบข้อความในภาพนี้ — ลองเปลี่ยนสคริปต์หรือใช้ภาพที่ชัดขึ้น</string>
+    <string name="status_error">เกิดข้อผิดพลาด: %1$s</string>
+    <string name="status_camera_cancelled">ยกเลิกการถ่ายภาพ</string>
+    <string name="status_pick_cancelled">ยังไม่ได้เลือกรูป</string>
+    <string name="status_camera_unavailable">เปิดแอปกล้องไม่ได้: %1$s</string>
+    <string name="status_capture_dir_failed">สร้างโฟลเดอร์สำหรับเก็บภาพไม่ได้</string>
+
+    <string name="error_decode_bounds">อ่านขนาดของภาพไม่ได้ (ไฟล์อาจเสียหายหรือไม่ใช่รูปภาพ)</string>
+    <string name="error_decode_image">ถอดรหัสภาพไม่สำเร็จ</string>
+
+    <string name="source_camera">กล้อง</string>
+    <string name="source_gallery">แกลเลอรี</string>
+    <string name="source_saf">ไฟล์ (SAF)</string>
+    <string name="source_rescan">สแกนซ้ำ</string>
+
+    <string name="toast_copied">คัดลอกข้อความแล้ว</string>
+    <string name="toast_nothing_to_copy">ยังไม่มีข้อความให้คัดลอก</string>
+</resources>
